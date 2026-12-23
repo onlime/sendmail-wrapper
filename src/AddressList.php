@@ -16,34 +16,54 @@ namespace Onlime\SendmailWrapper;
 final class AddressList
 {
     /**
+     * Tokens of an address list. They must be matched in a single pass from left to right: Quotes have no meaning in
+     * comments and vice versa, so removing one before the other would hide the addresses in between, e.g.
+     * a@example.com ("), b@example.com, c@example.com (")
+     *
+     * @see https://regex101.com/r/j0ClEw/1 demo with sample address lists
+     */
+    private const string TOKEN = <<<'REGEX'
+        ~
+          (?<comment> \( (?: [^()\\]++ | \\. | (?&comment) )*+ \) )
+        | (?<space>   \s++ )
+        | (?<word>    " (?: [^"\\]++ | \\. )*+ "                    # quoted string
+                    | \[ [^][(),;<>"\\]*+ ]                         # domain literal
+                    | (?: [^][\s(),;:<>@.%!|"\\]++ | \\. )++ )      # atom
+        | (?<joiner>  [])@.%!|] )
+        ~xs
+        REGEX;
+
+    /**
      * Count the addresses in an address list.
      *
-     * As this is used for throttling, it errs on the side of counting too many rather than too few:
-     * Malformed lists like "a@example.com b@example.com" (missing comma) count each address.
+     * As this is used for throttling, it must never count fewer addresses than the MTA delivers to. So it errs on
+     * the side of counting too many, e.g. both addresses in "a@example.com b@example.com" (missing comma).
      */
     public static function count(string $list): int
     {
-        // neutralize quoted strings, which may contain commas, colons, semicolons, "@" and parentheses
-        $list = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/s', '""', $list);
+        // reduce the list to its structure, e.g. "w<w.w.w>,w.w" for: "Doe, John" <john@example.com>, jane@localhost
+        $structure = preg_replace_callback(self::TOKEN, fn (array $token) => match (true) {
+            isset($token['joiner']) => '.',
+            isset($token['word']) => 'w',
+            default => '',
+        }, $list);
 
-        // remove comments, which may be nested
-        do {
-            $list = preg_replace('/\((?:[^()\\\\]|\\\\.)*\)/s', ' ', $list, -1, $count);
-        } while ($count);
-
-        // neutralize angle-addr, which may contain commas and colons (obsolete route syntax)
-        $list = preg_replace('/<[^<>]*>/', '<>', $list);
-
-        // groups ("name: a@example.com, b@example.com;"): drop the display name, the semicolon ends the group
-        $list = preg_replace('/[^,:;]*:/', ',', $list);
-
-        $total = 0;
-        foreach (preg_split('/[,;]/', $list) as $address) {
-            if (trim($address) !== '') {
-                $total += max(1, preg_match_all('/<>|\S@\S/', $address));
-            }
+        // Something is not closed, or a domain literal contains special characters: count every word, as it depends
+        // on the MTA which of them are addresses
+        if ($structure === null || strpbrk($structure, '("[\\')) {
+            return preg_match_all('/[^][\s(),;:<>"\\\\]+/', $list);
         }
 
-        return $total;
+        $structure = preg_replace([
+            '/<[^<>]*>/',         // single address (A), may contain commas and colons (obsolete route syntax)
+            '/>/',                // not opened, but still ends an address
+            '/[^,;:A]*:(?=.*;)/', // name of a group ("name: a@example.com, b@example.com;")
+            '/[^,;:A]+A/',        // display name of an address
+        ], ['A', ',', ',', 'A'], $structure);
+
+        // the remaining elements are addresses without angle brackets, adjacent words miss a comma in between
+        return substr_count($structure, 'A')
+            + count(preg_split('/[,;A]+/', $structure, -1, PREG_SPLIT_NO_EMPTY))
+            + preg_match_all('/w(?=w)/', $structure);
     }
 }

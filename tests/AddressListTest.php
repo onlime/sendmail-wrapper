@@ -26,6 +26,26 @@ it('counts the addresses in an address list', function (string $list, int $count
     'missing comma' => ['a@example.com b@example.com c@example.com', 3],
     'missing comma after name-addr' => ['Doe <john@example.com> jane@example.com', 2],
     'unclosed angle bracket' => ['Doe <john@example.com, jane@example.com', 2],
+    'address as display name' => ['john@example.com <john@example.com>', 1],
+    'display name with brackets' => ['[My Shop] Info <info@example.com>', 1],
+    'domain literal' => ['john@[192.0.2.1], jane@[IPv6:2001:db8::1]', 2],
+]);
+
+// Postfix (or Exim) delivers to at least that many recipients
+it('does not allow hiding addresses from being counted', function (string $list, int $count) {
+    expect(AddressList::count($list))->toBeGreaterThanOrEqual($count);
+})->with([
+    'quotes in comments' => ['a@example.com ("), b@example.com, c@example.com (")', 3],
+    'escaped quotes' => ['\\", a@example.com, b@example.com, \\\\"', 2],
+    'parentheses in domain literals' => ['a@[(], b@example.com, c@example.com, d@[)]', 4],
+    'commas in domain literal' => ['a@[x, b@example.com, c@example.com, x]', 2],
+    'unclosed quote' => ['a@example.com, b@example.com "', 2],
+    'unclosed comment' => ['a@example.com, b@example.com (', 2],
+    'unopened angle bracket' => ['a@example.com> b@example.com', 2],
+    'quoted addresses, missing commas' => ['"a@example.com" "b@example.com" "c@example.com"', 3],
+    'local parts only, missing commas' => ['a b c', 3],
+    'colon after addresses, missing commas' => ['a@example.com b@example.com c@example.com:d@example.com', 3],
+    'colon after quoted addresses' => ['"a@example.com" "b@example.com": c@example.com', 2],
 ]);
 
 it('counts like imap_rfc822_parse_adrlist() for valid address lists', function (string $list) {

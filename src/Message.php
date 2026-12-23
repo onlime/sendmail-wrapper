@@ -63,8 +63,8 @@ final class Message
     /**
      * Parsed headers with lowercase names and unfolded values.
      *
-     * Headers that should not appear more than once are merged, comma separated. This prevents
-     * spammers from tampering with our recipient counting by e.g. using multiple To headers.
+     * Headers that should not appear more than once are merged, comma separated, so that e.g. multiple
+     * To headers are logged completely. Use values() to count recipients.
      *
      * @return array<string, string>
      */
@@ -91,6 +91,23 @@ final class Message
     public function header(string $name): ?string
     {
         return $this->headers()[strtolower($name)] ?? null;
+    }
+
+    /**
+     * Raw values of all header fields with one of the given names, one by one.
+     *
+     * Use them to count recipients: In merged values, a quoted string or comment that is opened in one field and
+     * closed in another one would hide all recipients in between. And unfolding changes what a backslash at the end
+     * of a line escapes.
+     *
+     * @return list<string>
+     */
+    public function values(string ...$names): array
+    {
+        $names = array_map(strtolower(...), $names);
+        $fields = array_filter($this->fields, fn (string $field) => in_array(self::name($field), $names, true));
+
+        return array_values(array_map(fn (string $field) => trim(explode(':', $field, 2)[1]), $fields));
     }
 
     /**

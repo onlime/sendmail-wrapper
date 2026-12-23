@@ -65,7 +65,7 @@ final class SendmailWrapper
         if ($this->config->bool('wrapper.throttleOn')) {
             // pass the whole message including some meta information headers to the throttle command
             $exitCode = $this->execute(
-                [...$this->command('wrapper.throttleCmd'), (string) $this->recipientCount($headers)],
+                [...$this->command('wrapper.throttleCmd'), (string) $this->recipientCount()],
                 $this->message->toString([
                     'X-Meta-MsgID' => $msgId,
                     'X-Meta-Site' => $site,
@@ -127,13 +127,30 @@ final class SendmailWrapper
     }
 
     /**
-     * Count the total number of recipients in To, Cc and Bcc headers.
+     * Count all recipients the MTA delivers the message to.
      */
-    private function recipientCount(array $headers): int
+    private function recipientCount(): int
     {
-        return AddressList::count($headers['to'] ?? '')
-            + AddressList::count($headers['cc'] ?? '')
-            + AddressList::count($headers['bcc'] ?? '');
+        $arguments = new SendmailArguments($this->args);
+        // the MTA rejects an argument without any address, or reads it as local recipient
+        $count = array_sum(array_map(fn (string $list) => max(1, AddressList::count($list)), $arguments->recipients));
+
+        // Recipients in the headers are only used with -t, which may also be part of the configured sendmail command.
+        // Without it (e.g. Symfony Mailer), all recipients are passed as arguments and must not be counted twice.
+        if ($count === 0 || $arguments->extractsRecipients || preg_grep('/^-\w*t/', $this->command('wrapper.sendmailCmd'))) {
+            // the MTA either uses the Resent-* headers or, if there are none, the other ones
+            $count += max(
+                $this->headerRecipientCount('To', 'Cc', 'Bcc', 'Apparently-To'),
+                $this->headerRecipientCount('Resent-To', 'Resent-Cc', 'Resent-Bcc'),
+            );
+        }
+
+        return $count;
+    }
+
+    private function headerRecipientCount(string ...$names): int
+    {
+        return array_sum(array_map(AddressList::count(...), $this->message->values(...$names)));
     }
 
     /**

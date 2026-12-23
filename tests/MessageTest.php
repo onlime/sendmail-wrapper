@@ -39,6 +39,13 @@ it('merges duplicate headers that must not appear more than once', function () {
         ->and($message->header('comments'))->toBe('two');
 });
 
+it('returns the raw values of all header fields with the given names one by one', function () {
+    $message = new Message("To: a@example.com\nBCC : b@example.com,\n c@example.com\nSubject: Test\nbcc:d@example.com\n\nBcc: body");
+
+    expect($message->values('To', 'Bcc'))->toBe(['a@example.com', "b@example.com,\n c@example.com", 'd@example.com'])
+        ->and($message->values('Cc'))->toBe([]);
+});
+
 it('reports malformed header lines', function () {
     $message = new Message("From: a@example.com\nno colon here\n\nBody");
 

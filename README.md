@@ -177,6 +177,18 @@ Never put your database password in any of the above configuration files. Use an
 pass = "mySuper-SecurePassword/826.4287+foo"
 ```
 
+## Throttling
+
+A user's messages and recipients are counted per day and checked against `throttle.countMax` and `throttle.rcptMax`. All recipients the MTA delivers to are counted, not only those in the logged `To`, `Cc` and `Bcc` headers:
+
+- in `To`, `Cc`, `Bcc` or `Resent-To`, `Resent-Cc`, `Resent-Bcc` headers
+- passed as arguments, e.g. in the 5th parameter of `mail()`, or by [Symfony Mailer](https://github.com/symfony/mailer/)
+
+If an address list is malformed or a sendmail option is unknown, sendmail-wrapper rather counts too many recipients than too few.
+
+> **NOTE:**
+> Only mail sent through sendmail-wrapper is throttled. Users who can run other programs (e.g. through PHP's `exec()` or SSH) could still call `/usr/sbin/sendmail` directly or connect to your MTA by SMTP, unless you prevent that.
+
 ## Development
 
 Install the development dependencies (only required for development, never in production) and run the [Pest](https://pestphp.com/) test suite and [Pint](https://laravel.com/docs/pint) code style fixer:

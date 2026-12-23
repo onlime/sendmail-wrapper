@@ -124,6 +124,36 @@ it('passes the message with meta information and the recipient count to the thro
         ->and($result['sendmail']['stdin'])->not->toContain('X-Meta-Client');
 });
 
+it('counts the recipients of all header fields', function (string $headers, int $count) {
+    expect(runWrapper("From: sender@example.com\n$headers\n\nBody")['throttle']['args'])->toBe([(string) $count]);
+})->with([
+    'multiple fields' => ["To: a@example.com\nBcc: b@example.com\nBcc: c@example.com, d@example.com", 4],
+    'Resent-Bcc' => ["To: a@example.com\nResent-Bcc: b@example.com, c@example.com", 2],
+    'multiple Resent fields' => ["To: a@example.com\nResent-To: b@example.com\nResent-To: c@example.com\nResent-Cc: d@example.com", 3],
+    'more recipients than in Resent fields' => ["To: a@example.com, b@example.com\nResent-To: c@example.com", 2],
+    'quoted string spanning fields' => ["Bcc: \"\nBcc: a@example.com, b@example.com, c@example.com\nBcc: \"", 3],
+    'escaped line break' => ["Bcc: example.com!a\\\n example.com!b\\\n example.com!c", 3],
+    'comment spanning fields' => ["Bcc: (\nBcc: a@example.com, b@example.com, c@example.com\nBcc: a@example.com )", 4],
+]);
+
+it('counts the recipients passed as arguments', function (array $args, int $count, string $sendmailOption = '') {
+    $dir = tempDir();
+    $result = runWrapper(
+        args: $args,
+        config: ['wrapper' => ['sendmailCmd' => fakeCommand($dir, 'sendmail') . " $sendmailOption"]],
+    );
+
+    // MAIL has 3 recipients in its headers
+    expect($result['throttle']['args'])->toBe([(string) $count]);
+})->with([
+    'additional to headers' => [['-t', '-i', 'd@example.com', 'e@example.com'], 5],
+    'list in one argument' => [['-t', '-i', 'd@example.com,e@example.com'], 5],
+    // e.g. Symfony Mailer removes -t and passes all recipients as arguments, they must not be counted twice
+    'without -t' => [['-i', '-fsender@example.com', '--', 'a@example.com', 'b@example.com', 'c@example.com', 'bcc@example.com'], 4],
+    'with -t in sendmailCmd' => [['-i', 'd@example.com'], 4, '-t'],
+    'no recipients' => [['-t', '-i', '-f', 'sender@example.com'], 3],
+]);
+
 it('does not send the message if the throttle command reports a limit', function (int $status) {
     $result = runWrapper(throttleExit: $status);
 

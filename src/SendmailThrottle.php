@@ -21,9 +21,9 @@ use PDOException;
 final class SendmailThrottle
 {
     /** SQLSTATE of deadlocks / serialization failures (e.g. MySQL error 1213) */
-    private const SQLSTATE_DEADLOCK = '40001';
+    private const string SQLSTATE_DEADLOCK = '40001';
 
-    private const DEADLOCK_RETRIES = 5;
+    private const int DEADLOCK_RETRIES = 5;
 
     /** @var Closure(int, string): mixed */
     private readonly Closure $log;
@@ -263,6 +263,8 @@ final class SendmailThrottle
      *
      * Only (runs of adjacent) encoded-words are decoded, as mb_decode_mimeheader() replaces
      * raw (unencoded) UTF-8 characters by question marks.
+     *
+     * @see https://regex101.com/r/QthAjX/1 demo with sample header values
      */
     private static function decode(string $value): string
     {

@@ -18,7 +18,7 @@ final class Message
      * Headers that can appear more than once, according to RFC 5322
      * https://datatracker.ietf.org/doc/html/rfc5322#section-3.6
      */
-    private const MULTI_HEADERS = [
+    private const array MULTI_HEADERS = [
         'trace',
         'resent-date',
         'resent-from',

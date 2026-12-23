@@ -183,10 +183,10 @@ A user's messages and recipients are counted per day and checked against `thrott
 
 - **Headers:** `To`, `Cc` and `Bcc`, or `Resent-To`, `Resent-Cc` and `Resent-Bcc`. Each header is counted on its own, so that a quoted string or comment spanning multiple headers cannot hide the addresses in between.
 - **Arguments:** addresses passed to sendmail, e.g. in the 5th parameter of `mail()`. [Symfony Mailer](https://github.com/symfony/mailer/) passes all recipients this way and removes `-t`, so the headers are not counted in addition.
-- **Malformed address lists and unknown sendmail options:** as MTAs may read them differently, too many recipients are counted rather than too few. Examples are missing commas, quotes or comments that are not closed, and special characters in domain literals.
+- **Malformed address lists and unknown sendmail options:** as MTAs may read them differently, too many recipients are counted rather than too few. Examples are missing commas, quotes or comments that are not closed, special characters in domain literals, and obsolete routes (`<@a.example.com:john@example.com>`).
 
 > **NOTE:**
-> Only mail sent through sendmail-wrapper is throttled. Users who can run other programs (e.g. through PHP's `exec()` or SSH) could still call `/usr/sbin/sendmail` directly or connect to your MTA by SMTP, unless you prevent that.
+> Only mail sent through sendmail-wrapper is throttled, and the recipients of an SMTP session (`sendmail-wrapper -bs`) are not counted. Users who can run other programs (e.g. through PHP's `exec()` or SSH) could still call `/usr/sbin/sendmail` directly or connect to your MTA by SMTP, unless you prevent that.
 
 ## Development
 
@@ -212,7 +212,21 @@ $ TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306;charset=utf8mb4" TEST_MYSQL_USE
 ### Upgrade from 2.0.x to 2.1.x
 
 - PHP 8.3+ is required for the PHP CLI (`/usr/bin/php`) that runs sendmail-wrapper.
-- Recipients are counted completely now, see [Throttling](#throttling). Users who send to many recipients in `Bcc` through Symfony Mailer (e.g. Laravel) may reach `throttle.rcptMax` earlier than before.
+- Recipients are counted completely now, see [Throttling](#throttling).
+
+> **WARNING:**
+> Users who send legitimate mail through [Symfony Mailer](https://github.com/symfony/mailer/) may reach their recipient limit earlier than before. Symfony Mailer passes all recipients as arguments and removes the `Bcc` header, so up to 2.0.x `Bcc` recipients were not counted: a newsletter to one `To` and 500 `Bcc` recipients counted as 1 recipient, and now counts as 501. Once the limit is reached, sendmail-wrapper rejects the message and Symfony Mailer throws a `TransportException`.
+>
+> This only concerns applications that send through sendmail-wrapper:
+>
+> - Symfony with the `native://default` transport, which uses the `sendmail_path` of your php.ini
+> - Laravel with the `sendmail` mailer, if `MAIL_SENDMAIL_PATH` is set to `/usr/sbin/sendmail-wrapper -t -i`. By default, Laravel calls `/usr/sbin/sendmail` directly, which is neither logged nor throttled.
+>
+> Changing `throttle.rcptMax` only affects new users. To raise the limit of an existing user, update the user's throttle record:
+>
+> ```sql
+> UPDATE sendmailwrapper.throttle SET rcpt_max = 5000 WHERE username = 'web123';
+> ```
 
 ### Upgrade from 1.1.x to 2.0.x
 

@@ -5,7 +5,9 @@
 Security release, all users should upgrade. See [Upgrading](README.md#upgrade-from-20x-to-21x) notes for details.
 
 - [Security] Fixed several ways to send to more recipients than `throttle.rcptMax` allows: through sendmail arguments (e.g. the 5th parameter of `mail()`), `Resent-*` headers, and malformed address lists. All of them are counted now, see [Throttling](README.md#throttling). Reported by [kta1kri](https://github.com/kta1kri).
-- Fixed recipient count of messages sent by [Symfony Mailer](https://github.com/symfony/mailer/) (e.g. Laravel), which passes all recipients as arguments: `Bcc` recipients were not counted.
+- [Security] Line breaks like `\r\r\n` are normalized as well. Exim could read further recipients from the message body, which were not counted.
+- [Security] Fixed database error if a throttle counter exceeds the range of its `INT` column, which let all further messages pass if `throttle.ignoreExceptions` was enabled.
+- Fixed recipient count of messages sent by [Symfony Mailer](https://github.com/symfony/mailer/), which passes all recipients as arguments: `Bcc` recipients were not counted. Its users may reach their limit earlier now, see [Upgrading](README.md#upgrade-from-20x-to-21x).
 - Addresses with an unquoted address as display name (`john@example.com <john@example.com>`) are no longer counted twice.
 - Dropped support for PHP 8.2 (`prepend.php` still supports PHP 7.4+).
 - Run the tests on PHP 8.6 in CI.

@@ -40,8 +40,9 @@ final class SendmailArguments
             if (! preg_match(self::OPTION, $arg, $option)) {
                 // The first recipient ends the options, all following arguments are recipients. An unknown option is
                 // treated the same way, as recipients could be hidden behind it if we wrongly guess that it has a value.
-                $extract = $extract || str_starts_with($arg, '-');
+                // Any option from here on could be a -t, as some MTAs also accept options after recipients.
                 array_unshift($args, $arg);
+                $extract = $extract || preg_grep('/^-/', $args);
                 break;
             }
             $extract = $extract || str_contains($option['flags'], 't');

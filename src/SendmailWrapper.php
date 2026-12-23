@@ -135,9 +135,12 @@ final class SendmailWrapper
         // the MTA rejects an argument without any address, or reads it as local recipient
         $count = array_sum(array_map(fn (string $list) => max(1, AddressList::count($list)), $arguments->recipients));
 
-        // Recipients in the headers are only used with -t, which may also be part of the configured sendmail command.
-        // Without it (e.g. Symfony Mailer), all recipients are passed as arguments and must not be counted twice.
-        if ($count === 0 || $arguments->extractsRecipients || preg_grep('/^-\w*t/', $this->command('wrapper.sendmailCmd'))) {
+        // Recipients in the headers are only used with -t. Without it (e.g. Symfony Mailer), all recipients are passed
+        // as arguments and must not be counted twice.
+        // The -t may also be part of the configured sendmail command, alone or combined with other flags, e.g. "-it".
+        // [GUimtv] are the flags that can precede it, i.e. all options without a value. Any other letter starts an
+        // option with a value, in which a "t" has no meaning, e.g. "-ftest@example.com".
+        if ($count === 0 || $arguments->extractsRecipients || preg_grep('/^-[GUimtv]*t/', $this->command('wrapper.sendmailCmd'))) {
             // the MTA either uses the Resent-* headers or, if there are none, the other ones
             $count += max(
                 $this->headerRecipientCount('To', 'Cc', 'Bcc', 'Apparently-To'),

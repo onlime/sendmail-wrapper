@@ -17,6 +17,13 @@ it('parses headers with lowercase names and normalizes CRLF line breaks', functi
         ->and($message->toString())->toBe("From: a@example.com\nTo: b@example.com\nSubject: Hello: World\n\nBody\n");
 });
 
+// Exim would ignore the empty line at the end of the headers and read more recipients from the body
+it('leaves no Windows newlines', function (string $newline) {
+    $message = new Message("To: a@example.com{$newline}Subject: Test\n\nBody{$newline}Bcc: b@example.com{$newline}{$newline}Text");
+
+    expect($message->toString())->toBe("To: a@example.com\nSubject: Test\n\nBody\nBcc: b@example.com\n\nText");
+})->with(["\r\n", "\r\r\n", "\r\r\r\n"]);
+
 it('unfolds folded header lines', function () {
     $message = new Message("To: a@example.com,\n b@example.com,\n\t\"Doe: John\" <c@example.com>\nSubject: Long\n subject\n\nBody");
 

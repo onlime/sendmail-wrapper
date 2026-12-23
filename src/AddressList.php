@@ -20,50 +20,39 @@ final class AddressList
      * comments and vice versa, so removing one before the other would hide the addresses in between, e.g.
      * a@example.com ("), b@example.com, c@example.com (")
      *
-     * @see https://regex101.com/r/j0ClEw/1 demo with sample address lists
+     * The length of quoted strings is limited, as Sendmail ignores the quotes of strings over about 1,250 characters.
      */
     private const string TOKEN = <<<'REGEX'
         ~
-          (?<comment> \( (?: [^()\\]++ | \\. | (?&comment) )*+ \) )
-        | (?<space>   \s++ )
-        | (?<word>    " (?: [^"\\]++ | \\. )*+ "                    # quoted string
-                    | \[ [^][(),;<>"\\]*+ ]                         # domain literal
-                    | (?: [^][\s(),;:<>@.%!|"\\]++ | \\. )++ )      # atom
-        | (?<joiner>  [])@.%!|] )
+          (?<word>   (?: (?&quoted) (?=@) )?+ [^][\s(),;:<>"\\]++ (?: (?<=@) \[ [^][\s(),;<>"\\]*+ ] )?+ )
+        | (?<quoted> " (?: [^"\\] | \\. ){0,500}+ " )
+        | (?<brackets> \[ [^][(),;<>"\\]*+ ] )
+        | (?<space>  (?: \s++ | (?<comment> \( (?: [^()\\]++ | \\. | (?&comment) )*+ \) ) )++ )
         ~xs
         REGEX;
 
     /**
+     * Structure of a well-formed address list, with its tokens replaced by "w" (word), "q" (quoted) and a space:
+     * addresses with optional display name, separated by commas (or semicolons), optionally in a group (name: ...;)
+     */
+    private const string WELL_FORMED = '~^(?>(?:[wq ]+:(?=.*;))? ?(?:w|[wq ]*< ?w? ?>)? ?(?:[,;]|$))++$~';
+
+    /**
      * Count the addresses in an address list.
      *
-     * As this is used for throttling, it must never count fewer addresses than the MTA delivers to. So it errs on
-     * the side of counting too many, e.g. both addresses in "a@example.com b@example.com" (missing comma).
+     * As this is used for throttling, it must never count fewer addresses than the MTA delivers to. MTAs read
+     * malformed lists differently (e.g. missing commas, or quotes that are not closed), so every word is counted then.
      */
     public static function count(string $list): int
     {
-        // reduce the list to its structure, e.g. "w<w.w.w>,w.w" for: "Doe, John" <john@example.com>, jane@localhost
         $structure = preg_replace_callback(self::TOKEN, fn (array $token) => match (true) {
-            isset($token['joiner']) => '.',
-            isset($token['word']) => 'w',
-            default => '',
+            isset($token['space']) => ' ',
+            isset($token['quoted']) => 'q',
+            default => 'w',
         }, $list);
 
-        // Something is not closed, or a domain literal contains special characters: count every word, as it depends
-        // on the MTA which of them are addresses
-        if ($structure === null || strpbrk($structure, '("[\\')) {
-            return preg_match_all('/[^][\s(),;:<>"\\\\]+/', $list);
-        }
-
-        $structure = preg_replace([
-            '/<[^<>]*>/',         // single address (A), may contain commas and colons (obsolete route syntax)
-            '/>/',                // not opened, but still ends an address
-            '/[^,;:A]*:(?=.*;)/', // name of a group ("name: a@example.com, b@example.com;")
-            '/[^,;:A]+A/',        // display name of an address
-        ], ['A', ',', ',', 'A'], $structure);
-
-        // the remaining elements are addresses without angle brackets, adjacent words miss a comma in between
-        return substr_count($structure, 'A')
-            + count(preg_split('/[,;A]+/', $structure, -1, PREG_SPLIT_NO_EMPTY))
-            + preg_match_all('/w(?=w)/', $structure);
+        return $structure !== null && preg_match(self::WELL_FORMED, $structure)
+            ? preg_match_all('/[w>] ?(?=[,;]|$)/', $structure)
+            : preg_match_all('/[^][\s(),;:<>"\\\\]+/', $list);
     }
 }

@@ -43,8 +43,9 @@ final class Message
 
     public function __construct(string $data)
     {
-        // normalize line breaks (get rid of Windows newlines)
-        $data = str_replace("\r\n", "\n", $data);
+        // Normalize line breaks (get rid of Windows newlines). None may be left, e.g. from "\r\r\n": If the first line
+        // ends with "\r\n", Exim ignores the empty line at the end of the headers and reads more of them from the body.
+        $data = preg_replace('/\r++\n/', "\n", $data);
 
         [$header, $this->body] = explode("\n\n", $data, 2) + [1 => ''];
 

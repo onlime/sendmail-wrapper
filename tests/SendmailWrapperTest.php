@@ -131,6 +131,8 @@ it('counts the recipients of all header fields', function (string $headers, int 
     'Resent-Bcc' => ["To: a@example.com\nResent-Bcc: b@example.com, c@example.com", 2],
     'multiple Resent fields' => ["To: a@example.com\nResent-To: b@example.com\nResent-To: c@example.com\nResent-Cc: d@example.com", 3],
     'more recipients than in Resent fields' => ["To: a@example.com, b@example.com\nResent-To: c@example.com", 2],
+    'Apparently-To' => ['Apparently-To: a@example.com, b@example.com', 2],
+    'lower case names' => ["to: a@example.com\nbcc: b@example.com", 2],
     'quoted string spanning fields' => ["Bcc: \"\nBcc: a@example.com, b@example.com, c@example.com\nBcc: \"", 3],
     'escaped line break' => ["Bcc: example.com!a\\\n example.com!b\\\n example.com!c", 3],
     'comment spanning fields' => ["Bcc: (\nBcc: a@example.com, b@example.com, c@example.com\nBcc: a@example.com )", 4],
@@ -151,6 +153,10 @@ it('counts the recipients passed as arguments', function (array $args, int $coun
     // e.g. Symfony Mailer removes -t and passes all recipients as arguments, they must not be counted twice
     'without -t' => [['-i', '-fsender@example.com', '--', 'a@example.com', 'b@example.com', 'c@example.com', 'bcc@example.com'], 4],
     'with -t in sendmailCmd' => [['-i', 'd@example.com'], 4, '-t'],
+    'with other options in sendmailCmd' => [['-i', '--', 'd@example.com'], 1, '-oit -fpostmaster@example.com -Ftest'],
+    'empty argument' => [['-t', '-i', ''], 4],
+    'neither recipients nor -t' => [['-i'], 3],
+    'recipients disguised as values of -f' => [['-t', '-i', '-f', '-f', 'd@example.com', 'e@example.com'], 5],
     'no recipients' => [['-t', '-i', '-f', 'sender@example.com'], 3],
 ]);
 

@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 2.1.0 (unreleased)
+## 2.1.0 (2026-12-23)
 
 Security release, all users should upgrade. See [Upgrading](README.md#upgrade-from-20x-to-21x) notes for details.
 

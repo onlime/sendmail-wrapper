@@ -115,6 +115,16 @@ it('reports reaching the recipient limit', function () {
         ->and(runThrottle($pdo, rcptCount: 1)['status'])->toBe(ThrottleStatus::QuotaReached);
 });
 
+// MySQL reports values out of range as error, and such messages are sent with throttle.ignoreExceptions
+it('does not exceed the range of the counter columns', function () {
+    $pdo = throttleDb();
+    runThrottle($pdo, rcptCount: 2_000_000_000);
+    $result = runThrottle($pdo, rcptCount: 2_000_000_000);
+
+    expect($result['status'])->toBe(ThrottleStatus::OverQuota)
+        ->and(throttleRow($pdo))->toMatchArray(['rcpt_cur' => 2_147_483_647, 'rcpt_tot' => 2_147_483_647]);
+});
+
 it('blocks blocked users without logging to syslog or notifying the admin', function () {
     $pdo = throttleDb();
     runThrottle($pdo);

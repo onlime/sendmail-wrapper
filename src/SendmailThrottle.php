@@ -25,6 +25,9 @@ final class SendmailThrottle
 
     private const int DEADLOCK_RETRIES = 5;
 
+    /** Maximum value of the INT columns */
+    private const int MAX_INT = 2_147_483_647;
+
     /** @var Closure(int, string): mixed */
     private readonly Closure $log;
 
@@ -164,6 +167,9 @@ final class SendmailThrottle
             ];
             $previousStatus = ThrottleStatus::Ok->value;
         }
+
+        // a counter out of range would be a database error, which doesn't stop messages if exceptions are ignored
+        $counters = array_map(fn (int $counter) => min($counter, self::MAX_INT), $counters);
 
         // check email or recipient count
         if ($counters['count_cur'] > $counters['count_max'] || $counters['rcpt_cur'] > $counters['rcpt_max']) {

@@ -23,6 +23,8 @@ it('splits arguments into options and recipients', function (array $args, array 
     'options after a recipient' => [['a@x.ch', '-f', 'b@x.ch'], ['a@x.ch', '-f', 'b@x.ch']],
     'options after a dash' => [['-', '-f', 'b@x.ch'], ['-', '-f', 'b@x.ch']],
     'options after an empty argument' => [['', '-f', 'b@x.ch'], ['', '-f', 'b@x.ch']],
+    // Exim reads the first -f as value of -oMa
+    'options after an unknown -o option' => [['-oMa', '-f', 'a@x.ch'], ['-oMa', '-f', 'a@x.ch']],
     'options after an unknown option' => [['-V', 'ab', '-f', 'a@x.ch'], ['-V', 'ab', '-f', 'a@x.ch']],
 ]);
 

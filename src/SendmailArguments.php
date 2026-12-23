@@ -17,7 +17,8 @@ final class SendmailArguments
 {
     /**
      * Options that Postfix, Exim and Sendmail understand in the same way: flags like -t and -i, which can be combined,
-     * -bm, -oi, -odb, -oem etc., and options with a value, either joined or passed as next argument.
+     * -bm, -oi, -odb, -oem etc., and options with a value, either joined or passed as next argument. This must not match
+     * other -o options, as Exim reads the next argument as value of some of them, e.g. -oMa.
      *
      * @see https://regex101.com/r/5o7U1n/1 demo with sample options
      */

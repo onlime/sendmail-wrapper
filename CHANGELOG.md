@@ -4,7 +4,7 @@
 
 Security release, all users should upgrade. See [Upgrading](README.md#upgrade-from-20x-to-21x) notes for details.
 
-- Security: Fixed several ways to send to more recipients than `throttle.rcptMax` allows: through sendmail arguments (e.g. the 5th parameter of `mail()`), `Resent-*` headers, and malformed address lists. All of them are counted now, see [Throttling](README.md#throttling). Reported by [kta1kri](https://github.com/kta1kri).
+- [Security] Fixed several ways to send to more recipients than `throttle.rcptMax` allows: through sendmail arguments (e.g. the 5th parameter of `mail()`), `Resent-*` headers, and malformed address lists. All of them are counted now, see [Throttling](README.md#throttling). Reported by [kta1kri](https://github.com/kta1kri).
 - Fixed recipient count of messages sent by [Symfony Mailer](https://github.com/symfony/mailer/) (e.g. Laravel), which passes all recipients as arguments: `Bcc` recipients were not counted.
 - Addresses with an unquoted address as display name (`john@example.com <john@example.com>`) are no longer counted twice.
 - Dropped support for PHP 8.2 (`prepend.php` still supports PHP 7.4+).
@@ -19,10 +19,10 @@ Breaking changes, see [Upgrading](README.md#upgrade-from-11x-to-20x) notes for d
 - Replaced `ext-imap` (unbundled from PHP 8.4) by a built-in RFC 5322 address list parser for recipient counting. `ext-posix` is now required.
 - Modernized code base: `Onlime\SendmailWrapper` namespace in `src/` with a standalone autoloader (no Composer `vendor/` required in production), strict types, final classes with constructor promotion and injected dependencies, `ThrottleStatus` enum, readonly `Config` and `Message` classes.
 - Added [Pest](https://pestphp.com/) test suite and GitHub Actions workflow running tests on PHP 8.2 to 8.5.
-- Security: Folded header lines are now unfolded before parsing. Previously, recipients on continuation lines of `To`/`Cc`/`Bcc` headers were not counted, which allowed bypassing the recipient limit.
-- Security: Fixed race condition in throttle counters. Concurrently sent messages overwrote each other's counter updates (bypassing the limits) and could create duplicate throttle records. The throttle record is now locked (`SELECT ... FOR UPDATE`) and updated in a transaction, retried on deadlocks. Added an index on `throttle.username`, so that the lock does not block concurrently sent messages of other users, with migration `schema/migrations/20261107-add-username-index.sql`.
-- Security: `X-Meta-*` headers passed to the throttle command can no longer be spoofed by the sender's own headers (log tampering).
-- Security: `sendmail-throttle` validates its arguments (exactly one numeric recipient count) and requires being run via sudo.
+- [Security] Folded header lines are now unfolded before parsing. Previously, recipients on continuation lines of `To`/`Cc`/`Bcc` headers were not counted, which allowed bypassing the recipient limit.
+- [Security] Fixed race condition in throttle counters. Concurrently sent messages overwrote each other's counter updates (bypassing the limits) and could create duplicate throttle records. The throttle record is now locked (`SELECT ... FOR UPDATE`) and updated in a transaction, retried on deadlocks. Added an index on `throttle.username`, so that the lock does not block concurrently sent messages of other users, with migration `schema/migrations/20261107-add-username-index.sql`.
+- [Security] `X-Meta-*` headers passed to the throttle command can no longer be spoofed by the sender's own headers (log tampering).
+- [Security] `sendmail-throttle` validates its arguments (exactly one numeric recipient count) and requires being run via sudo.
 - Throttling never fails because the message could not be logged to the database anymore (e.g. subject longer than 255 characters, or emoji in utf8mb3 tables), which previously blocked the message (or sent it without logging it, if `throttle.ignoreExceptions` was enabled). Values are truncated to their column sizes and logging errors are reported to syslog.
 - Switched database schema to utf8mb4, with migration `schema/migrations/20261107-utf8mb4.sql`.
 - Fixed `rcpt_cur` being reset to 1 instead of the recipient count on the first message of a new day.
@@ -39,9 +39,9 @@ Breaking changes, see [Upgrading](README.md#upgrade-from-11x-to-20x) notes for d
 
 Security release, all users should upgrade immediately.
 
-- Security: Fixed local privilege escalation to the `sendmailwrapper` user. Relative `require_once` paths were resolved through `include_path` (whose leading `.` is the caller's working directory) when running `sendmail-throttle` via sudo. All includes now use absolute `__DIR__` based paths.
-- Security: Fixed shell command injection through a `From`/`Return-Path` header address (`FILTER_VALIDATE_EMAIL` accepts shell metacharacters) and through the original sendmail arguments, which were passed through a shell a second time. Sendmail and the throttle command are now executed via `proc_open()` with an argument array, without any shell.
-- Security: `install.sh` no longer makes `sendmailwrapper` the owner of any file. All files are owned by root, only `sendmail-throttle.php` and `config.private.ini` grant group read access to `sendmailwrapper`. `prepend.php` is installed as `root:root 0444`. Re-run `install.sh` (or update your permissions manually, see README) after upgrading.
+- [Security] Fixed local privilege escalation to the `sendmailwrapper` user. Relative `require_once` paths were resolved through `include_path` (whose leading `.` is the caller's working directory) when running `sendmail-throttle` via sudo. All includes now use absolute `__DIR__` based paths.
+- [Security] Fixed shell command injection through a `From`/`Return-Path` header address (`FILTER_VALIDATE_EMAIL` accepts shell metacharacters) and through the original sendmail arguments, which were passed through a shell a second time. Sendmail and the throttle command are now executed via `proc_open()` with an argument array, without any shell.
+- [Security] `install.sh` no longer makes `sendmailwrapper` the owner of any file. All files are owned by root, only `sendmail-throttle.php` and `config.private.ini` grant group read access to `sendmailwrapper`. `prepend.php` is installed as `root:root 0444`. Re-run `install.sh` (or update your permissions manually, see README) after upgrading.
 - Fixed `prepend.php` PHP 8.1+ deprecation notices on unset `$_SERVER` keys (e.g. in PHP CLI), no longer exporting empty environment variables or leaking variables into the global scope.
 - Fixed PHP 8.1+ and 8.4 deprecations (implicitly nullable parameters, null passed to `trim()` and `mb_decode_mimeheader()`).
 

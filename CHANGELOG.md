@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2.1.0 (unreleased)
+
+Security release, all users should upgrade. See [Upgrading](README.md#upgrade-from-20x-to-21x) notes for details.
+
+- Security: Fixed several ways to send to more recipients than `throttle.rcptMax` allows: through sendmail arguments (e.g. the 5th parameter of `mail()`), `Resent-*` headers, and malformed address lists. All of them are counted now, see [Throttling](README.md#throttling). Reported by [kta1kri](https://github.com/kta1kri).
+- Fixed recipient count of messages sent by [Symfony Mailer](https://github.com/symfony/mailer/) (e.g. Laravel), which passes all recipients as arguments: `Bcc` recipients were not counted.
+- Addresses with an unquoted address as display name (`john@example.com <john@example.com>`) are no longer counted twice.
+- Dropped support for PHP 8.2 (`prepend.php` still supports PHP 7.4+).
+- Run the tests on PHP 8.6 in CI.
+- Added [security policy](SECURITY.md).
+
 ## 2.0.0 (2026-11-08)
 
 Breaking changes, see [Upgrading](README.md#upgrade-from-11x-to-20x) notes for details.
